@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEPSE QML Dashboard v2 — Trade With Vibes</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#070b12;--bg2:#0d1520;--bg3:#111c2e;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#c8d8e8;--muted:#6a7f95;--mono:'Share Tech Mono',monospace;--head:'Chakra Petch',sans-serif;--q:#7c6af0;--m:#1ab87a;--l:#e8a030;--bull:#2ecc71;--bear:#e74c3c;--neutral:#f0c040;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--head);min-height:100vh;}
+input,select{font-family:var(--mono);background:var(--bg3);border:1px solid var(--border2);color:#fff;border-radius:3px;padding:4px 8px;font-size:11px;outline:none;width:100%;}
+input:focus,select:focus{border-color:var(--q);box-shadow:0 0 0 2px rgba(124,106,240,0.15);}
+select option{background:var(--bg2);}
+button{font-family:var(--head);cursor:pointer;border:none;border-radius:3px;letter-spacing:1px;font-size:10px;font-weight:600;padding:7px 14px;transition:all .15s;}
+.header{background:linear-gradient(90deg,rgba(124,106,240,0.14) 0%,transparent 60%);border-bottom:1px solid var(--border2);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-dot{width:8px;height:8px;border-radius:50%;background:var(--q);box-shadow:0 0 8px var(--q);animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.brand-name{font-size:13px;font-weight:700;letter-spacing:3px;color:#fff;text-transform:uppercase;}
+.brand-sub{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1.5px;}
+.header-price{font-size:22px;font-weight:700;color:#fff;letter-spacing:1px;}
+.header-chg{font-family:var(--mono);font-size:11px;}
+.tabs{display:flex;border-bottom:1px solid var(--border2);background:var(--bg2);padding:0 24px;}
+.tab{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:11px 18px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .15s;}
+.tab:hover{color:var(--text);}
+.tab.active{color:#fff;border-bottom-color:var(--q);}
+.tab-panel{display:none;padding:18px 22px;}
+.tab-panel.active{display:block;}
+.export-bar{display:flex;gap:8px;align-items:center;margin-bottom:14px;padding:9px 13px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;flex-wrap:wrap;}
+.export-label{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-right:2px;}
+.btn-csv{background:rgba(26,184,122,0.15);color:var(--m);border:1px solid rgba(26,184,122,0.3);}
+.btn-csv:hover{background:rgba(26,184,122,0.28);}
+.btn-xlsx{background:rgba(124,106,240,0.15);color:var(--q);border:1px solid rgba(124,106,240,0.3);}
+.btn-xlsx:hover{background:rgba(124,106,240,0.28);}
+.btn-html{background:rgba(232,160,48,0.12);color:var(--l);border:1px solid rgba(232,160,48,0.28);}
+.btn-html:hover{background:rgba(232,160,48,0.22);}
+.btn-print{background:rgba(255,255,255,0.06);color:var(--text);border:1px solid var(--border2);}
+.btn-print:hover{background:rgba(255,255,255,0.1);}
+.btn-apply{background:var(--q);color:#fff;margin-left:auto;}
+.btn-apply:hover{background:#6b5de0;}
+.btn-add{background:rgba(26,184,122,0.15);color:var(--m);border:1px solid rgba(26,184,122,0.3);}
+.btn-del{background:rgba(231,76,60,0.12);color:var(--bear);border:1px solid rgba(231,76,60,0.25);font-size:9px;padding:3px 8px;border-radius:2px;}
+.btn-del:hover{background:rgba(231,76,60,0.25);}
+.ohlv-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px;}
+.ohlv-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;position:relative;overflow:hidden;}
+.ohlv-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.ohlv-card.o::before{background:var(--muted);}
+.ohlv-card.h::before{background:var(--bull);}
+.ohlv-card.lo::before{background:var(--bear);}
+.ohlv-card.c::before{background:var(--q);}
+.ohlv-card.v::before{background:var(--l);}
+.ohlv-card.d::before{background:var(--neutral);}
+.ohlv-label{font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
+.ohlv-val{font-family:var(--mono);font-size:17px;font-weight:700;color:#fff;}
+.ohlv-val.bear{color:var(--bear);}.ohlv-val.bull{color:var(--bull);}.ohlv-val.qc{color:var(--q);}.ohlv-val.neut{color:var(--neutral);}
+.two-col{display:grid;grid-template-columns:1fr 310px;gap:14px;}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.panel-head{padding:9px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-title{font-size:10px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:#fff;}
+.panel-badge{font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:2px;background:rgba(255,255,255,0.05);color:var(--muted);}
+.qml-table{width:100%;border-collapse:collapse;}
+.qml-table th{font-family:var(--mono);font-size:8px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);}
+.qml-table td{padding:6px 10px;font-family:var(--mono);font-size:11px;border-bottom:1px solid rgba(255,255,255,0.03);}
+.qml-table tr:hover td{background:rgba(255,255,255,0.018);}
+.tier-q{color:var(--q);font-weight:700;}.tier-m{color:var(--m);font-weight:700;}.tier-l{color:var(--l);font-weight:700;}
+.above{color:var(--bull);}.below{color:var(--bear);}
+.conf-badge{font-size:8px;letter-spacing:1px;padding:2px 6px;border-radius:2px;font-family:var(--mono);}
+.conf-hi{background:rgba(124,106,240,0.18);color:var(--q);border:1px solid rgba(124,106,240,0.3);}
+.conf-md{background:rgba(26,184,122,0.12);color:var(--m);border:1px solid rgba(26,184,122,0.25);}
+.conf-lo{background:rgba(232,160,48,0.1);color:var(--l);border:1px solid rgba(232,160,48,0.22);}
+.cur-row td{background:rgba(255,255,255,0.04)!important;border-top:1px solid rgba(232,160,48,0.3)!important;border-bottom:1px solid rgba(232,160,48,0.3)!important;}
+.price-map-wrap{padding:13px;}
+.pmap-label{font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--muted);margin-bottom:9px;text-transform:uppercase;}
+.pbar{position:relative;background:var(--bg3);border:1px solid var(--border);border-radius:4px;height:340px;width:100%;}
+.bar-level{position:absolute;left:0;right:0;height:1px;display:flex;align-items:center;}
+.bar-line{flex:1;height:1px;}
+.bar-tag{font-family:var(--mono);font-size:8px;padding:0 5px;white-space:nowrap;background:var(--bg3);}
+.bar-price{font-family:var(--mono);font-size:8px;padding:0 6px 0 3px;white-space:nowrap;background:var(--bg3);}
+.cur-marker{position:absolute;left:0;right:0;height:2px;background:#fff;z-index:10;}
+.cur-tag{position:absolute;right:0;background:#fff;color:#000;font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 5px;border-radius:2px;transform:translateY(-50%);}
+.czone{position:absolute;left:0;right:0;border-radius:2px;}
+.ind-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;}
+.ind-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:11px 12px;}
+.ind-name{font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;}
+.ind-val{font-family:var(--mono);font-size:18px;font-weight:700;color:#fff;}
+.ind-sig{font-size:8px;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-top:4px;}
+.sig-bull{color:var(--bull);}.sig-bear{color:var(--bear);}.sig-neut{color:var(--neutral);}
+.ind-bar-bg{height:3px;background:var(--bg3);border-radius:2px;margin-top:7px;}
+.ind-bar-fill{height:100%;border-radius:2px;}
+.setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.setup-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:13px 15px;}
+.setup-title{font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+.setup-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.03);}
+.setup-row:last-child{border-bottom:none;}
+.setup-key{font-family:var(--mono);font-size:9px;color:var(--muted);}
+.setup-val{font-family:var(--mono);font-size:10px;color:#fff;font-weight:600;}
+.setup-val.bear{color:var(--bear);}.setup-val.bull{color:var(--bull);}.setup-val.neut{color:var(--neutral);}
+.bias-rows{display:flex;flex-direction:column;gap:8px;}
+.bias-row{display:flex;align-items:center;gap:10px;}
+.bias-tier{font-family:var(--mono);font-size:9px;width:32px;font-weight:700;}
+.bias-bg{flex:1;height:6px;background:var(--bg3);border-radius:3px;position:relative;}
+.bias-fill{height:100%;border-radius:3px;position:absolute;top:0;}
+.bias-center{position:absolute;top:-4px;left:50%;width:1px;height:14px;background:var(--border2);}
+.bias-lbl{font-family:var(--mono);font-size:9px;width:56px;text-align:right;}
+.trade-plan{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--q);border-radius:6px;padding:14px 17px;}
+.trade-plan-title{font-size:9px;font-weight:700;letter-spacing:3px;color:var(--q);text-transform:uppercase;margin-bottom:12px;}
+.tp-row{display:flex;gap:12px;flex-wrap:wrap;}
+.tp-block{flex:1;min-width:90px;}
+.tp-label{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
+.tp-price{font-family:var(--mono);font-size:14px;font-weight:700;}
+.tp-price.entry{color:var(--l);}.tp-price.sl{color:var(--bear);}.tp-price.tp1{color:var(--m);}.tp-price.tp2{color:var(--q);}
+.tp-note{font-family:var(--mono);font-size:8px;color:var(--muted);margin-top:2px;}
+.tp-div{width:1px;background:var(--border);}
+.rr-badge{margin-top:12px;display:inline-block;background:rgba(124,106,240,0.13);border:1px solid rgba(124,106,240,0.28);border-radius:3px;font-family:var(--mono);font-size:9px;color:var(--q);padding:4px 12px;letter-spacing:1.5px;}
+.edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.edit-section{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:15px;}
+.edit-section-title{font-size:9px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.field-row{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;margin-bottom:8px;}
+.field-label{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;}
+.field-row.full{grid-template-columns:1fr;}
+.levels-edit-table{width:100%;border-collapse:collapse;}
+.levels-edit-table th{font-family:var(--mono);font-size:8px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;}
+.levels-edit-table td{padding:4px 4px;border-bottom:1px solid rgba(255,255,255,0.03);}
+.levels-edit-table input,.levels-edit-table select{padding:3px 6px;font-size:10px;}
+.sec-label{font-family:var(--mono);font-size:8px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;padding:0 2px 6px;border-bottom:1px solid var(--border);margin-bottom:10px;}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--bg2);border:1px solid var(--border2);border-left:3px solid var(--m);color:#fff;font-family:var(--mono);font-size:11px;padding:9px 16px;border-radius:4px;z-index:999;transform:translateY(60px);opacity:0;transition:all .3s ease;}
+.toast.show{transform:translateY(0);opacity:1;}
+.footer{border-top:1px solid var(--border);padding:9px 22px;display:flex;justify-content:space-between;align-items:center;margin-top:4px;}
+.footer-link{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1.5px;text-decoration:none;}
+.footer-link:hover{color:var(--q);}
+.footer-time{font-family:var(--mono);font-size:9px;color:var(--muted);}
+@media print{.tabs,.export-bar,.tab-panel:not(#tab-dashboard){display:none!important;}#tab-dashboard{display:block!important;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <div>
+      <div class="brand-name">Trade With Vibes</div>
+      <div class="brand-sub">QML TRADING SETUP DASHBOARD v2.0 · NEPSE INDEX · DAILY</div>
+    </div>
+  </div>
+  <div>
+    <div class="header-price" id="hdr-price">NEPSE 2,607.37</div>
+    <div class="header-chg bear" id="hdr-chg">&#9660; -1.66 (-0.06%) &middot; Vol 3.498B &middot; Thu Dec 11, 2025</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('dashboard')">&#9670; Dashboard</div>
+  <div class="tab" onclick="switchTab('editor')">&#9998; Edit Inputs</div>
+  <div class="tab" onclick="switchTab('levels')">&#8801; Level Manager</div>
+</div>
+
+<!-- TAB 1: DASHBOARD -->
+<div class="tab-panel active" id="tab-dashboard">
+  <div class="export-bar">
+    <span class="export-label">Export &#9658;</span>
+    <button class="btn-csv" onclick="exportCSV()">&#11015; CSV</button>
+    <button class="btn-xlsx" onclick="exportXLSX()">&#11015; Excel (XLSX)</button>
+    <button class="btn-html" onclick="exportHTML()">&#11015; HTML Snapshot</button>
+    <button class="btn-print" onclick="window.print()">&#128424; Print</button>
+  </div>
+
+  <div class="ohlv-row">
+    <div class="ohlv-card o"><div class="ohlv-label">Open</div><div class="ohlv-val" id="d-open">2,608.10</div></div>
+    <div class="ohlv-card h"><div class="ohlv-label">High</div><div class="ohlv-val bull" id="d-high">2,611.99</div></div>
+    <div class="ohlv-card lo"><div class="ohlv-label">Low</div><div class="ohlv-val bear" id="d-low">2,601.50</div></div>
+    <div class="ohlv-card c"><div class="ohlv-label">Close</div><div class="ohlv-val qc" id="d-close">2,607.37</div></div>
+    <div class="ohlv-card v"><div class="ohlv-label">Net Volume</div><div class="ohlv-val bear" id="d-vol">-3.498B</div></div>
+    <div class="ohlv-card d"><div class="ohlv-label">Date</div><div class="ohlv-val" style="font-size:11px;" id="d-date">11-Dec-2025</div></div>
+  </div>
+
+  <div class="two-col" style="margin-bottom:15px;">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">QML Level Map</span>
+        <span class="panel-badge" id="badge-date">NEPSE &middot; DAILY &middot; 11-Dec-2025</span>
+      </div>
+      <table class="qml-table">
+        <thead><tr><th>Tier</th><th>Type</th><th>Level</th><th>Dist%</th><th>Confluence</th><th>Note</th></tr></thead>
+        <tbody id="qml-tbody"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Price Map</span>
+        <span class="panel-badge">Q &middot; M &middot; L</span>
+      </div>
+      <div class="price-map-wrap">
+        <div class="pmap-label" id="pmap-range">Range loading&#8230;</div>
+        <div class="pbar" id="pricebar"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-label" style="margin-bottom:11px;">&#9672; Indicator Snapshot</div>
+  <div class="ind-grid" style="margin-bottom:15px;">
+    <div class="ind-card"><div class="ind-name">RSI 14</div><div class="ind-val" id="i-rsi">51.25</div><div class="ind-sig sig-neut" id="i-rsi-sig">Neutral</div><div class="ind-bar-bg"><div class="ind-bar-fill" id="i-rsi-bar" style="width:51%;background:var(--neutral);"></div></div></div>
+    <div class="ind-card"><div class="ind-name">WMA 9 (RSI)</div><div class="ind-val" id="i-wma">49.12</div><div class="ind-sig sig-bear" id="i-wma-sig">Weak</div><div class="ind-bar-bg"><div class="ind-bar-fill" id="i-wma-bar" style="width:49%;background:var(--bear);"></div></div></div>
+    <div class="ind-card"><div class="ind-name">DPO 21</div><div class="ind-val" id="i-dpo" style="color:var(--m);">30.59</div><div class="ind-sig sig-bull" id="i-dpo-sig">Cycle Up</div><div class="ind-bar-bg"><div class="ind-bar-fill" id="i-dpo-bar" style="width:62%;background:var(--m);"></div></div></div>
+    <div class="ind-card"><div class="ind-name">SEB 21</div><div class="ind-val" id="i-seb" style="color:var(--muted);">2,649</div><div class="ind-sig sig-bear" id="i-seb-sig">Below Band</div><div class="ind-bar-bg"><div class="ind-bar-fill" id="i-seb-bar" style="width:30%;background:var(--bear);"></div></div></div>
+    <div class="ind-card"><div class="ind-name">Net Vol Bias</div><div class="ind-val bear" id="i-nvol">-3.498B</div><div class="ind-sig sig-bear" id="i-nvol-sig">Distribution</div><div class="ind-bar-bg"><div class="ind-bar-fill" id="i-nvol-bar" style="width:20%;background:var(--bear);"></div></div></div>
+  </div>
+
+  <div class="sec-label" style="margin-bottom:11px;">&#9672; QML Setup Analysis</div>
+  <div class="setup-grid" style="margin-bottom:15px;">
+    <div class="setup-card">
+      <div class="setup-title">Structure Signals</div>
+      <div class="setup-row"><span class="setup-key">Q Structure</span><span class="setup-val bear" id="sig-q">Downtrend from 3,028</span></div>
+      <div class="setup-row"><span class="setup-key">M Structure</span><span class="setup-val bear" id="sig-m">Below all M levels</span></div>
+      <div class="setup-row"><span class="setup-key">L Structure</span><span class="setup-val neut" id="sig-l">Inside L range</span></div>
+      <div class="setup-row"><span class="setup-key">Price vs SEB</span><span class="setup-val bear" id="sig-seb">Below 2,649 &middot; Bearish</span></div>
+      <div class="setup-row"><span class="setup-key">Price vs DC-89</span><span class="setup-val bear" id="sig-dc">Below midline</span></div>
+      <div class="setup-row"><span class="setup-key">Ichimoku</span><span class="setup-val bear" id="sig-ich">Below cloud &middot; Bearish</span></div>
+      <div class="setup-row"><span class="setup-key">Net Volume</span><span class="setup-val bear" id="sig-vol">-3.498B &middot; Distribution</span></div>
+    </div>
+    <div class="setup-card">
+      <div class="setup-title">QML Bias Meter</div>
+      <div class="bias-rows" id="bias-rows"></div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+        <div style="font-family:var(--mono);font-size:8px;color:var(--muted);margin-bottom:4px;letter-spacing:1.5px;">OVERALL QML BIAS</div>
+        <div style="font-family:var(--mono);font-size:13px;font-weight:700;" id="overall-bias">BEARISH</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="trade-plan">
+    <div class="trade-plan-title">&#9672; QML Trade Plan &mdash; <span id="tp-ticker">NEPSE</span> (<span id="tp-date">Dec 2025</span>)</div>
+    <div class="tp-row">
+      <div class="tp-block"><div class="tp-label">Scenario A &middot; Bounce</div><div class="tp-label" style="margin-top:6px;">Entry Zone</div><div class="tp-price entry" id="tp-entry">2,600&ndash;2,607</div><div class="tp-note">L-Low bounce</div></div>
+      <div class="tp-div"></div>
+      <div class="tp-block"><div class="tp-label">Stop Loss</div><div class="tp-price sl" id="tp-sl">2,487</div><div class="tp-note">M-Q confluence</div></div>
+      <div class="tp-div"></div>
+      <div class="tp-block"><div class="tp-label">Target 1 (M)</div><div class="tp-price tp1" id="tp-t1">2,653&ndash;2,659</div><div class="tp-note">M cluster</div></div>
+      <div class="tp-div"></div>
+      <div class="tp-block"><div class="tp-label">Target 2 (Q)</div><div class="tp-price tp2" id="tp-t2">2,689&ndash;2,700</div><div class="tp-note">DC-89 zone</div></div>
+      <div class="tp-div"></div>
+      <div class="tp-block"><div class="tp-label">Scenario B &middot; Break</div><div class="tp-label" style="margin-top:6px;">L-Low fails</div><div class="tp-price sl" id="tp-b">Below 2,600</div><div class="tp-note">Next: 2,487</div></div>
+    </div>
+    <div class="rr-badge" id="rr-badge">R:R &asymp; 1:2.0 &middot; Entry 2,607 &rarr; SL 2,487 &rarr; T1 2,653</div>
+  </div>
+</div>
+
+<!-- TAB 2: EDIT INPUTS -->
+<div class="tab-panel" id="tab-editor">
+  <div class="export-bar">
+    <span class="export-label">Changes &#9658;</span>
+    <button class="btn-apply" onclick="applyEdits()">&#10003; Apply &amp; Refresh Dashboard</button>
+    <button class="btn-csv" onclick="exportCSV()" style="margin-left:8px;">&#11015; CSV</button>
+    <button class="btn-xlsx" onclick="exportXLSX()">&#11015; Excel</button>
+  </div>
+  <div class="edit-grid">
+    <div class="edit-section">
+      <div class="edit-section-title">Market Data (OHLCV)</div>
+      <div class="field-row"><span class="field-label">Ticker / Script</span><input id="e-ticker" value="NEPSE"></div>
+      <div class="field-row"><span class="field-label">Date</span><input id="e-date" value="2025-12-11" type="date"></div>
+      <div class="field-row"><span class="field-label">Open</span><input id="e-open" value="2608.10" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">High</span><input id="e-high" value="2611.99" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Low</span><input id="e-low" value="2601.50" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Close</span><input id="e-close" value="2607.37" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Net Volume</span><input id="e-vol" value="-3.498B"></div>
+      <div class="field-row"><span class="field-label">Change Display</span><input id="e-chg" value="-1.66 (-0.06%)"></div>
+    </div>
+    <div class="edit-section">
+      <div class="edit-section-title">Indicator Values</div>
+      <div class="field-row"><span class="field-label">RSI 14</span><input id="e-rsi" value="51.25" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">WMA 9 (RSI)</span><input id="e-wma" value="49.12" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">DPO 21</span><input id="e-dpo" value="30.59" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">SEB 21</span><input id="e-seb" value="2649.03" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">DC-89 Mid</span><input id="e-dc89" value="2653.67" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Ichimoku</span><select id="e-ich"><option value="below">Below cloud (Bearish)</option><option value="inside">Inside cloud (Neutral)</option><option value="above">Above cloud (Bullish)</option></select></div>
+      <div class="field-row"><span class="field-label">52W High</span><input id="e-52wh" value="3028.79" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">52W Low</span><input id="e-52wl" value="2200.00" type="number" step="0.01"></div>
+    </div>
+    <div class="edit-section">
+      <div class="edit-section-title">Trade Plan Values</div>
+      <div class="field-row"><span class="field-label">Entry Low</span><input id="e-entry-lo" value="2600" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Entry High</span><input id="e-entry-hi" value="2607.37" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Stop Loss</span><input id="e-sl" value="2487.17" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Target 1 Low</span><input id="e-t1lo" value="2653" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Target 1 High</span><input id="e-t1hi" value="2659" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Target 2 Low</span><input id="e-t2lo" value="2689" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Target 2 High</span><input id="e-t2hi" value="2700" type="number" step="0.01"></div>
+      <div class="field-row"><span class="field-label">Scenario B level</span><input id="e-scenb" value="2487.17" type="number" step="0.01"></div>
+    </div>
+    <div class="edit-section">
+      <div class="edit-section-title">Structure Signal Text</div>
+      <div class="field-row full"><span class="field-label">Q Structure</span><input id="e-sig-q" value="Downtrend from 3,028"></div>
+      <div class="field-row full"><span class="field-label">M Structure</span><input id="e-sig-m" value="Below all M levels"></div>
+      <div class="field-row full"><span class="field-label">L Structure</span><input id="e-sig-l" value="Inside L range"></div>
+      <div class="field-row full"><span class="field-label">Price vs SEB</span><input id="e-sig-seb" value="Below 2,649 · Bearish"></div>
+      <div class="field-row full"><span class="field-label">Price vs DC-89</span><input id="e-sig-dc" value="Below midline"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: LEVEL MANAGER -->
+<div class="tab-panel" id="tab-levels">
+  <div class="export-bar">
+    <span class="export-label">Levels &#9658;</span>
+    <button class="btn-add" onclick="addLevel()">+ Add Level</button>
+    <button class="btn-apply" onclick="applyEdits()" style="margin-left:8px;">&#10003; Apply to Dashboard</button>
+    <button class="btn-csv" onclick="exportCSV()" style="margin-left:8px;">&#11015; CSV</button>
+    <button class="btn-xlsx" onclick="exportXLSX()">&#11015; Excel</button>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-title">QML Level Manager</span>
+      <span class="panel-badge">Edit &middot; Add &middot; Remove</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="levels-edit-table" id="lvl-edit-table">
+        <thead><tr><th>#</th><th>Tier</th><th>Type</th><th>Price</th><th>Confluence Tag</th><th>Conf Class</th><th>Note</th><th>Del</th></tr></thead>
+        <tbody id="lvl-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="footer-link" href="https://tradewibes.blogspot.com" target="_blank">tradewibes.blogspot.com</a>
+  <div class="footer-time">QML DASHBOARD v2.0 &middot; TRADE WITH VIBES &middot; DATA: SHAREHUBNEPAL.COM</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var state={ticker:'NEPSE',date:'2025-12-11',open:2608.10,high:2611.99,low:2601.50,close:2607.37,vol:'-3.498B',chg:'-1.66 (-0.06%)',rsi:51.25,wma:49.12,dpo:30.59,seb:2649.03,dc89:2653.67,ichimoku:'below',w52h:3028.79,w52l:2200.00,entryLo:2600,entryHi:2607.37,sl:2487.17,t1lo:2653,t1hi:2659,t2lo:2689,t2hi:2700,scenB:2487.17,sigQ:'Downtrend from 3,028',sigM:'Below all M levels',sigL:'Inside L range',sigSEB:'Below 2,649 · Bearish',sigDC:'Below midline'};
+var levels=[{tier:'Q',type:'Res',price:3028.79,conf:'52W HIGH',confClass:'conf-hi',note:'Absolute Q ceiling — 52W High'},{tier:'Q',type:'Res',price:3002.07,conf:'Q+M',confClass:'conf-hi',note:'Prior cycle top cluster'},{tier:'Q',type:'Res',price:2980.19,conf:'Q',confClass:'conf-hi',note:'Quarterly swing high'},{tier:'M',type:'Res',price:2689.33,conf:'M+SEB',confClass:'conf-md',note:'Monthly swing + SEB 21'},{tier:'M',type:'Res',price:2659.13,conf:'M+DC89',confClass:'conf-md',note:'SEB mid + DC-89 midline'},{tier:'M',type:'Res',price:2653.67,conf:'M+ICH',confClass:'conf-md',note:'Ichimoku cloud base'},{tier:'L',type:'Res',price:2632.96,conf:'L+DeMark',confClass:'conf-lo',note:'Local swing high · DeMark pivot'},{tier:'L',type:'Sup',price:2600.00,conf:'L',confClass:'conf-lo',note:'Local swing low · round number'},{tier:'M',type:'Sup',price:2487.17,conf:'M+Q',confClass:'conf-md',note:'M-Q confluence strong support'}];
+
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach(function(t,i){t.classList.toggle('active',['dashboard','editor','levels'][i]===id);});
+  document.querySelectorAll('.tab-panel').forEach(function(p){p.classList.toggle('active',p.id==='tab-'+id);});
+  if(id==='levels')renderLevelEditor();
+}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2500);}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pct(a,b){return (((a-b)/b)*100).toFixed(2);}
+function fmtDate(d){var dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+
+function applyEdits(){
+  state.ticker=document.getElementById('e-ticker').value;
+  state.date=document.getElementById('e-date').value;
+  state.open=parseFloat(document.getElementById('e-open').value)||0;
+  state.high=parseFloat(document.getElementById('e-high').value)||0;
+  state.low=parseFloat(document.getElementById('e-low').value)||0;
+  state.close=parseFloat(document.getElementById('e-close').value)||0;
+  state.vol=document.getElementById('e-vol').value;
+  state.chg=document.getElementById('e-chg').value;
+  state.rsi=parseFloat(document.getElementById('e-rsi').value)||0;
+  state.wma=parseFloat(document.getElementById('e-wma').value)||0;
+  state.dpo=parseFloat(document.getElementById('e-dpo').value)||0;
+  state.seb=parseFloat(document.getElementById('e-seb').value)||0;
+  state.dc89=parseFloat(document.getElementById('e-dc89').value)||0;
+  state.ichimoku=document.getElementById('e-ich').value;
+  state.w52h=parseFloat(document.getElementById('e-52wh').value)||0;
+  state.w52l=parseFloat(document.getElementById('e-52wl').value)||0;
+  state.entryLo=parseFloat(document.getElementById('e-entry-lo').value)||0;
+  state.entryHi=parseFloat(document.getElementById('e-entry-hi').value)||0;
+  state.sl=parseFloat(document.getElementById('e-sl').value)||0;
+  state.t1lo=parseFloat(document.getElementById('e-t1lo').value)||0;
+  state.t1hi=parseFloat(document.getElementById('e-t1hi').value)||0;
+  state.t2lo=parseFloat(document.getElementById('e-t2lo').value)||0;
+  state.t2hi=parseFloat(document.getElementById('e-t2hi').value)||0;
+  state.scenB=parseFloat(document.getElementById('e-scenb').value)||0;
+  state.sigQ=document.getElementById('e-sig-q').value;
+  state.sigM=document.getElementById('e-sig-m').value;
+  state.sigL=document.getElementById('e-sig-l').value;
+  state.sigSEB=document.getElementById('e-sig-seb').value;
+  state.sigDC=document.getElementById('e-sig-dc').value;
+  collectLevelEdits();
+  renderDashboard();
+  switchTab('dashboard');
+  toast('Dashboard updated');
+}
+
+function renderDashboard(){
+  var c=state.close;
+  document.getElementById('hdr-price').textContent=state.ticker+' '+fmt(c);
+  var hc=document.getElementById('hdr-chg');
+  hc.textContent=(state.chg.startsWith('-')?'\u25bc':'\u25b2')+' '+state.chg+' \u00b7 Vol '+state.vol+' \u00b7 '+fmtDate(state.date);
+  hc.className='header-chg '+(state.chg.startsWith('-')?'bear':'bull');
+  document.getElementById('d-open').textContent=fmt(state.open);
+  document.getElementById('d-high').textContent=fmt(state.high);
+  document.getElementById('d-low').textContent=fmt(state.low);
+  document.getElementById('d-close').textContent=fmt(c);
+  document.getElementById('d-vol').textContent=state.vol;
+  document.getElementById('d-date').textContent=fmtDate(state.date);
+  document.getElementById('badge-date').textContent=state.ticker+' \u00b7 DAILY \u00b7 '+fmtDate(state.date);
+  // indicators
+  var r=state.rsi,w=state.wma,d=state.dpo,s=state.seb;
+  sInd('i-rsi','i-rsi-sig','i-rsi-bar',r.toFixed(2),r>60?'Overbought':r<40?'Oversold':'Neutral',r>60?'bull':r<40?'bear':'neut',r,100,r>50?'var(--bull)':'var(--neutral)');
+  sInd('i-wma','i-wma-sig','i-wma-bar',w.toFixed(2),r>w?'RSI > WMA \u25b2':'RSI < WMA \u25bc',r>w?'bull':'bear',w,100,r>w?'var(--bull)':'var(--bear)');
+  sInd('i-dpo','i-dpo-sig','i-dpo-bar',d.toFixed(2),d>0?'Cycle Up':'Cycle Down',d>0?'bull':'bear',Math.min(Math.abs(d)*1.5,100),100,d>0?'var(--m)':'var(--bear)');
+  sInd('i-seb','i-seb-sig','i-seb-bar',fmt(s),c>s?'Above Band':'Below Band',c>s?'bull':'bear',c>s?70:30,100,c>s?'var(--bull)':'var(--bear)');
+  var vn=parseFloat(state.vol.replace('B',''))||0;
+  sInd('i-nvol','i-nvol-sig','i-nvol-bar',state.vol,vn<0?'Distribution':'Accumulation',vn<0?'bear':'bull',vn<0?20:75,100,vn<0?'var(--bear)':'var(--bull)');
+  // signals
+  document.getElementById('sig-q').textContent=state.sigQ;
+  document.getElementById('sig-m').textContent=state.sigM;
+  document.getElementById('sig-l').textContent=state.sigL;
+  document.getElementById('sig-seb').textContent=state.sigSEB;
+  document.getElementById('sig-dc').textContent=state.sigDC;
+  document.getElementById('sig-ich').textContent=state.ichimoku==='below'?'Below cloud \u00b7 Bearish':state.ichimoku==='above'?'Above cloud \u00b7 Bullish':'Inside cloud \u00b7 Neutral';
+  document.getElementById('sig-vol').textContent=state.vol+' \u00b7 '+(vn<0?'Distribution':'Accumulation');
+  renderBias();renderQMLTable();renderPriceMap();
+  document.getElementById('tp-ticker').textContent=state.ticker;
+  document.getElementById('tp-date').textContent=fmtDate(state.date);
+  document.getElementById('tp-entry').textContent=fmt(state.entryLo)+'\u2013'+fmt(state.entryHi);
+  document.getElementById('tp-sl').textContent=fmt(state.sl);
+  document.getElementById('tp-t1').textContent=fmt(state.t1lo)+'\u2013'+fmt(state.t1hi);
+  document.getElementById('tp-t2').textContent=fmt(state.t2lo)+'\u2013'+fmt(state.t2hi);
+  document.getElementById('tp-b').textContent='Below '+fmt(state.entryLo);
+  var em=(state.entryLo+state.entryHi)/2,risk=em-state.sl,rew=state.t1lo-em,rr=risk>0?(rew/risk).toFixed(1):'--';
+  document.getElementById('rr-badge').textContent='R:R \u2248 1:'+rr+' \u00b7 Entry '+fmt(em)+' \u2192 SL '+fmt(state.sl)+' \u2192 T1 '+fmt(state.t1lo);
+}
+
+function sInd(vid,vsig,vbar,val,sig,cls,fill,max,color){
+  document.getElementById(vid).textContent=val;
+  var s=document.getElementById(vsig);s.textContent=sig;s.className='ind-sig sig-'+cls;
+  var b=document.getElementById(vbar);b.style.width=Math.min(Math.max(fill/max*100,2),100)+'%';b.style.background=color;
+}
+
+function renderBias(){
+  var c=state.close;
+  var qMin=levels.filter(function(l){return l.tier==='Q';}).reduce(function(a,b){return Math.min(a,b.price);},Infinity);
+  var mMin=levels.filter(function(l){return l.tier==='M'&&l.type==='Res';}).reduce(function(a,b){return Math.min(a,b.price);},Infinity);
+  var lRes=levels.filter(function(l){return l.tier==='L'&&l.type==='Res';});
+  var lBull=lRes.length>0&&c>=lRes[0].price;
+  var vn=parseFloat(state.vol.replace('B',''))||0;
+  var bd=[
+    {lbl:'Q',col:'var(--q)',bull:c>qMin,pct:c>qMin?62:30},
+    {lbl:'M',col:'var(--m)',bull:c>mMin,pct:c>mMin?62:30},
+    {lbl:'L',col:'var(--l)',bull:lBull,pct:lBull?55:45},
+    {lbl:'RSI',col:'var(--muted)',bull:state.rsi>50,pct:state.rsi},
+    {lbl:'DPO',col:'var(--muted)',bull:state.dpo>0,pct:state.dpo>0?60:40},
+    {lbl:'VOL',col:'var(--muted)',bull:vn>0,pct:vn>0?65:28},
+  ];
+  var html='';
+  bd.forEach(function(b){
+    var col=b.bull?'var(--bull)':'var(--bear)';
+    var fw=Math.abs(50-b.pct);
+    var fl=b.bull?'50%':b.pct+'%';
+    html+='<div class="bias-row"><div class="bias-tier" style="color:'+b.col+'">'+b.lbl+'</div>'
+      +'<div class="bias-bg"><div class="bias-center"></div>'
+      +'<div class="bias-fill" style="width:'+fw+'%;left:'+fl+';background:'+col+';"></div></div>'
+      +'<div class="bias-lbl" style="color:'+col+'">'+(b.bull?'BULL \u25b2':'BEAR \u25bc')+'</div></div>';
+  });
+  document.getElementById('bias-rows').innerHTML=html;
+  var bears=bd.filter(function(b){return !b.bull;}).length;
+  var o=document.getElementById('overall-bias');
+  if(bears>=4){o.textContent='BEARISH \u2014 WATCH M-Q SUPPORT';o.style.color='var(--bear)';}
+  else if(bears<=2){o.textContent='BULLISH \u2014 BREAKOUT WATCH';o.style.color='var(--bull)';}
+  else{o.textContent='MIXED \u2014 WAIT FOR CONFIRMATION';o.style.color='var(--neutral)';}
+}
+
+function renderQMLTable(){
+  var c=state.close;
+  var sorted=levels.slice().sort(function(a,b){return b.price-a.price;});
+  var html='',done=false;
+  sorted.forEach(function(lv){
+    if(!done&&lv.price<c){
+      html+='<tr class="cur-row"><td colspan="2" style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;">\u25b6 CLOSE</td>'
+        +'<td style="font-family:var(--mono);font-size:13px;font-weight:700;color:#fff;">'+fmt(c)+'</td>'
+        +'<td colspan="3" style="font-family:var(--mono);font-size:9px;color:var(--muted);">'+state.chg+' \u00b7 '+state.ticker+'</td></tr>';
+      done=true;
+    }
+    var d=pct(lv.price,c),dc=lv.price>c?'above':'below',tc='tier-'+lv.tier.toLowerCase();
+    html+='<tr><td class="'+tc+'">'+lv.tier+'</td>'
+      +'<td style="color:var(--muted);font-size:9px;">'+lv.type+'</td>'
+      +'<td style="color:#fff;font-size:12px;">'+fmt(lv.price)+'</td>'
+      +'<td class="'+dc+'">'+d+'%</td>'
+      +'<td><span class="conf-badge '+lv.confClass+'">'+lv.conf+'</span></td>'
+      +'<td style="font-size:9px;color:var(--muted);">'+lv.note+'</td></tr>';
+  });
+  if(!done)html+='<tr class="cur-row"><td colspan="2" style="font-family:var(--mono);font-size:9px;color:var(--muted);">\u25b6 CLOSE</td><td style="font-size:13px;font-weight:700;color:#fff;">'+fmt(c)+'</td><td colspan="3" style="font-size:9px;color:var(--muted);">'+state.chg+'</td></tr>';
+  document.getElementById('qml-tbody').innerHTML=html;
+}
+
+function renderPriceMap(){
+  var all=levels.map(function(l){return l.price;}).concat([state.close]);
+  var rMin=Math.min.apply(null,all)*0.97,rMax=Math.max.apply(null,all)*1.02,span=rMax-rMin;
+  document.getElementById('pmap-range').textContent='Range: '+fmt(rMin)+' \u2013 '+fmt(rMax);
+  function tp(p){return ((rMax-p)/span*100).toFixed(2)+'%';}
+  var html='';
+  // Q zone
+  var qp=levels.filter(function(l){return l.tier==='Q';}).map(function(l){return l.price;});
+  if(qp.length>=2){var qx=Math.max.apply(null,qp),qn=Math.min.apply(null,qp);html+='<div class="czone" style="top:'+((rMax-qx)/span*100).toFixed(2)+'%;height:'+((qx-qn)/span*100).toFixed(2)+'%;background:rgba(124,106,240,0.1);border:1px dashed rgba(124,106,240,0.25);"></div>';}
+  var mp=levels.filter(function(l){return l.tier==='M';}).map(function(l){return l.price;});
+  if(mp.length>=2){var mx=Math.max.apply(null,mp),mn=Math.min.apply(null,mp);html+='<div class="czone" style="top:'+((rMax-mx)/span*100).toFixed(2)+'%;height:'+((mx-mn)/span*100).toFixed(2)+'%;background:rgba(26,184,122,0.08);border:1px dashed rgba(26,184,122,0.2);"></div>';}
+  var lp=levels.filter(function(l){return l.tier==='L';}).map(function(l){return l.price;});
+  if(lp.length>=2){var lx=Math.max.apply(null,lp),ln=Math.min.apply(null,lp);html+='<div class="czone" style="top:'+((rMax-lx)/span*100).toFixed(2)+'%;height:'+Math.max((lx-ln)/span*100,1.5).toFixed(2)+'%;background:rgba(232,160,48,0.1);border:1px dashed rgba(232,160,48,0.25);"></div>';}
+  var s=levels.slice().sort(function(a,b){return b.price-a.price;});
+  s.forEach(function(lv){
+    var col=lv.tier==='Q'?'var(--q)':lv.tier==='M'?'var(--m)':'var(--l)';
+    var op=lv.tier==='Q'?0.7:lv.tier==='M'?0.55:0.5;
+    html+='<div class="bar-level" style="top:'+tp(lv.price)+'">'
+      +'<div class="bar-tag" style="color:'+col+';font-size:8px;">'+lv.tier+'\u00b7'+lv.type.charAt(0)+'</div>'
+      +'<div class="bar-line" style="background:'+col+';opacity:'+op+';"></div>'
+      +'<div class="bar-price" style="color:'+col+';">'+fmt(lv.price)+'</div></div>';
+  });
+  var ct=((rMax-state.close)/span*100).toFixed(2);
+  html+='<div class="cur-marker" style="top:'+ct+'%;"></div>'
+    +'<div class="cur-tag" style="top:'+ct+'%;">'+fmt(state.close)+'</div>';
+  document.getElementById('pricebar').innerHTML=html;
+}
+
+function renderLevelEditor(){
+  var html='';
+  levels.forEach(function(lv,i){
+    html+='<tr id="lvrow-'+i+'">'
+      +'<td style="color:var(--muted);font-family:var(--mono);font-size:9px;padding:4px 8px;">'+(i+1)+'</td>'
+      +'<td><select class="lv-tier" data-i="'+i+'" style="width:52px;"><option'+(lv.tier==='Q'?' selected':'')+'>Q</option><option'+(lv.tier==='M'?' selected':'')+'>M</option><option'+(lv.tier==='L'?' selected':'')+'>L</option></select></td>'
+      +'<td><select class="lv-type" data-i="'+i+'" style="width:52px;"><option'+(lv.type==='Res'?' selected':'')+'>Res</option><option'+(lv.type==='Sup'?' selected':'')+'>Sup</option></select></td>'
+      +'<td><input class="lv-price" data-i="'+i+'" type="number" step="0.01" value="'+lv.price+'" style="width:88px;"></td>'
+      +'<td><input class="lv-conf" data-i="'+i+'" value="'+lv.conf+'" style="width:88px;"></td>'
+      +'<td><select class="lv-cls" data-i="'+i+'" style="width:76px;"><option value="conf-hi"'+(lv.confClass==='conf-hi'?' selected':'')+'>Q (Hi)</option><option value="conf-md"'+(lv.confClass==='conf-md'?' selected':'')+'>M (Mid)</option><option value="conf-lo"'+(lv.confClass==='conf-lo'?' selected':'')+'>L (Lo)</option></select></td>'
+      +'<td><input class="lv-note" data-i="'+i+'" value="'+lv.note+'" style="width:180px;"></td>'
+      +'<td><button class="btn-del" onclick="deleteLevel('+i+')">&#10005;</button></td>'
+      +'</tr>';
+  });
+  document.getElementById('lvl-tbody').innerHTML=html;
+}
+
+function collectLevelEdits(){
+  var rows=document.querySelectorAll('[id^="lvrow-"]');
+  if(!rows.length)return;
+  var nl=[];
+  rows.forEach(function(row){
+    var pr=parseFloat(row.querySelector('.lv-price').value)||0;
+    if(pr===0)return;
+    nl.push({tier:row.querySelector('.lv-tier').value,type:row.querySelector('.lv-type').value,price:pr,conf:row.querySelector('.lv-conf').value,confClass:row.querySelector('.lv-cls').value,note:row.querySelector('.lv-note').value});
+  });
+  if(nl.length>0)levels=nl;
+}
+
+function addLevel(){
+  collectLevelEdits();
+  levels.push({tier:'L',type:'Res',price:state.close,conf:'L',confClass:'conf-lo',note:'New level'});
+  renderLevelEditor();
+  toast('+ Level added');
+}
+
+function deleteLevel(i){
+  collectLevelEdits();
+  levels.splice(i,1);
+  renderLevelEditor();
+  toast('Level removed');
+}
+
+function exportCSV(){
+  var rows=[
+    ['NEPSE QML Dashboard Export — Trade With Vibes','','','','',''],
+    ['Ticker',state.ticker,'Date',state.date,'Close',state.close],
+    ['Open',state.open,'High',state.high,'Low',state.low,'Volume',state.vol],
+    ['RSI 14',state.rsi,'WMA 9',state.wma,'DPO 21',state.dpo,'SEB 21',state.seb,'DC-89',state.dc89],
+    ['52W High',state.w52h,'52W Low',state.w52l,'Ichimoku',state.ichimoku],
+    [''],
+    ['TRADE PLAN','','','','',''],
+    ['Entry Low',state.entryLo,'Entry High',state.entryHi,'Stop Loss',state.sl],
+    ['T1 Low',state.t1lo,'T1 High',state.t1hi,'T2 Low',state.t2lo,'T2 High',state.t2hi],
+    [''],
+    ['QML LEVELS','','','','',''],
+    ['Tier','Type','Price','Dist% from Close','Confluence','Note'],
+  ];
+  var s=levels.slice().sort(function(a,b){return b.price-a.price;});
+  s.forEach(function(lv){rows.push([lv.tier,lv.type,lv.price,pct(lv.price,state.close)+'%',lv.conf,lv.note]);});
+  var csv=rows.map(function(r){return r.map(function(c){return '"'+(c+'').replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+  var blob=new Blob([csv],{type:'text/csv'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='NEPSE_QML_'+state.ticker+'_'+state.date+'.csv';a.click();
+  toast('CSV downloaded');
+}
+
+function exportXLSX(){
+  if(typeof XLSX==='undefined'){toast('SheetJS not loaded — open in browser');return;}
+  var wb=XLSX.utils.book_new();
+  var s1=[['NEPSE QML — Trade With Vibes'],['Ticker',state.ticker,'Date',state.date],['Open',state.open,'High',state.high,'Low',state.low,'Close',state.close,'Vol',state.vol],[],['INDICATORS'],['RSI',state.rsi,'WMA',state.wma,'DPO',state.dpo,'SEB',state.seb,'DC89',state.dc89],['52W H',state.w52h,'52W L',state.w52l,'Ichimoku',state.ichimoku],[],['TRADE PLAN'],['Entry Lo',state.entryLo,'Entry Hi',state.entryHi,'SL',state.sl],['T1 Lo',state.t1lo,'T1 Hi',state.t1hi,'T2 Lo',state.t2lo,'T2 Hi',state.t2hi]];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s1),'Summary');
+  var s2=[['Tier','Type','Price','Dist%','Confluence','Class','Note']];
+  var so=levels.slice().sort(function(a,b){return b.price-a.price;});
+  so.forEach(function(lv){s2.push([lv.tier,lv.type,lv.price,parseFloat(pct(lv.price,state.close)),lv.conf,lv.confClass,lv.note]);});
+  var ws2=XLSX.utils.aoa_to_sheet(s2);ws2['!cols']=[{wch:6},{wch:6},{wch:10},{wch:10},{wch:14},{wch:10},{wch:36}];
+  XLSX.utils.book_append_sheet(wb,ws2,'QML Levels');
+  var s3=[['Signal','Value'],['Q Structure',state.sigQ],['M Structure',state.sigM],['L Structure',state.sigL],['Price vs SEB',state.sigSEB],['Price vs DC-89',state.sigDC],['Ichimoku',state.ichimoku],['Net Volume',state.vol]];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s3),'Signals');
+  XLSX.writeFile(wb,'NEPSE_QML_'+state.ticker+'_'+state.date+'.xlsx');
+  toast('Excel downloaded');
+}
+
+function exportHTML(){
+  var snap='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>NEPSE QML '+state.ticker+' '+state.date+'</title>'
+    +'<style>body{font-family:monospace;background:#070b12;color:#c8d8e8;padding:20px;}table{border-collapse:collapse;width:100%;margin-bottom:18px;}th,td{border:1px solid rgba(255,255,255,0.1);padding:7px 12px;font-size:11px;}th{background:rgba(255,255,255,0.05);color:#6a7f95;letter-spacing:1px;}h2{color:#7c6af0;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin:14px 0 7px;}h1{color:#fff;font-size:15px;letter-spacing:2px;}small{color:#6a7f95;}.q{color:#7c6af0;}.m{color:#1ab87a;}.l{color:#e8a030;}.bear{color:#e74c3c;}.bull{color:#2ecc71;}'
+    +'</style></head><body>'
+    +'<h1>'+state.ticker+' QML Setup</h1><small>Trade With Vibes &middot; '+fmtDate(state.date)+' &middot; Close: '+fmt(state.close)+'</small>'
+    +'<h2>Market Data</h2><table><tr><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Change</th></tr>'
+    +'<tr><td>'+fmt(state.open)+'</td><td class="bull">'+fmt(state.high)+'</td><td class="bear">'+fmt(state.low)+'</td><td><b>'+fmt(state.close)+'</b></td><td>'+state.vol+'</td><td>'+(state.chg.startsWith('-')?'<span class="bear">':'<span class="bull">')+state.chg+'</span></td></tr></table>'
+    +'<h2>Indicators</h2><table><tr><th>RSI 14</th><th>WMA 9</th><th>DPO 21</th><th>SEB 21</th><th>DC-89</th><th>52W High</th><th>Ichimoku</th></tr>'
+    +'<tr><td>'+state.rsi+'</td><td>'+state.wma+'</td><td>'+state.dpo+'</td><td>'+fmt(state.seb)+'</td><td>'+fmt(state.dc89)+'</td><td>'+fmt(state.w52h)+'</td><td>'+state.ichimoku+'</td></tr></table>'
+    +'<h2>QML Levels</h2><table><tr><th>Tier</th><th>Type</th><th>Price</th><th>Dist%</th><th>Confluence</th><th>Note</th></tr>';
+  var so=levels.slice().sort(function(a,b){return b.price-a.price;});
+  so.forEach(function(lv){
+    var cl=lv.tier==='Q'?'q':lv.tier==='M'?'m':'l';
+    snap+='<tr><td class="'+cl+'"><b>'+lv.tier+'</b></td><td>'+lv.type+'</td><td><b>'+fmt(lv.price)+'</b></td><td>'+pct(lv.price,state.close)+'%</td><td>'+lv.conf+'</td><td>'+lv.note+'</td></tr>';
+  });
+  snap+='</table><h2>Trade Plan</h2><table><tr><th>Entry</th><th>SL</th><th>T1</th><th>T2</th></tr>'
+    +'<tr><td>'+fmt(state.entryLo)+'\u2013'+fmt(state.entryHi)+'</td><td class="bear">'+fmt(state.sl)+'</td><td class="bull">'+fmt(state.t1lo)+'\u2013'+fmt(state.t1hi)+'</td><td class="q">'+fmt(state.t2lo)+'\u2013'+fmt(state.t2hi)+'</td></tr></table>'
+    +'<small>tradewibes.blogspot.com &middot; Generated: '+new Date().toLocaleString()+'</small></body></html>';
+  var blob=new Blob([snap],{type:'text/html'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='NEPSE_QML_Snapshot_'+state.ticker+'_'+state.date+'.html';a.click();
+  toast('HTML snapshot saved');
+}
+
+renderDashboard();
+</script>
+</body>
+</html>
